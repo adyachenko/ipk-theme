@@ -2,9 +2,6 @@ package io.github.adyachenko.ipktheme;
 
 import android.content.Context;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Locale;
 
 /**
@@ -58,6 +55,9 @@ final class Cluster {
         new Item(FESTIVAL_NATIONAL_DAY, "День образования КНР"),
     };
 
+    /** app_process starts in about a second; a hung car service must not hold the caller forever. */
+    private static final long WRITE_TIMEOUT_SEC = 20;
+
     /** -1 in the preferences: the app leaves the skin alone. */
     static final int SKIN_UNTOUCHED = -1;
 
@@ -101,30 +101,13 @@ final class Cluster {
         String cmd = String.format(Locale.ROOT,
                 "CLASSPATH=%s app_process /system/bin %s set 0x%x %d",
                 apk, VProp.class.getName(), prop, value);
-        try {
-            Process p = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-            p.getOutputStream().close();
-            String out = read(p.getInputStream());
-            int code = p.waitFor();
-            if (code == 0 && out.contains(VProp.OK)) {
-                return null;
-            }
-            return out.isEmpty() ? "su завершился с кодом " + code : out.trim();
-        } catch (IOException e) {
-            return "нет su: " + e.getMessage();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return "прервано";
+        Root.Result r = Root.run(cmd, WRITE_TIMEOUT_SEC);
+        if (r.exit == 0 && r.out.contains(VProp.OK)) {
+            return null;
         }
-    }
-
-    private static String read(InputStream in) throws IOException {
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        byte[] chunk = new byte[4096];
-        int n;
-        while ((n = in.read(chunk)) > 0) {
-            buf.write(chunk, 0, n);
+        if (r.exit == Root.TIMED_OUT) {
+            return "запись не закончилась за " + WRITE_TIMEOUT_SEC + " с";
         }
-        return buf.toString("UTF-8");
+        return r.out.trim().isEmpty() ? "su завершился с кодом " + r.exit : r.out.trim();
     }
 }

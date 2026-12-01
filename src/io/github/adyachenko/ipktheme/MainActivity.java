@@ -17,7 +17,9 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +36,9 @@ public final class MainActivity extends Activity {
     private static final int TEXT = Color.rgb(0xec, 0xee, 0xf2);
     private static final int MUTED = Color.rgb(0x9a, 0xa3, 0xb2);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", new Locale("ru"));
+    private static final DateTimeFormatter CHECKED = DateTimeFormatter.ofPattern("d MMMM HH:mm", new Locale("ru"));
+    /** Opening the screen checks for updates when the last answer is older than this. */
+    private static final long RECHECK_MS = 3600_000L;
 
     /** One root call at a time, in the order of the taps. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -43,6 +48,9 @@ public final class MainActivity extends Activity {
     private LinearLayout skinRow;
     private TextView status;
     private Button backToCalendar;
+    private TextView updateStatus;
+    private Button checkButton;
+    private Button installButton;
     private boolean busy;
 
     @Override
@@ -114,8 +122,84 @@ public final class MainActivity extends Activity {
         status.setPadding(0, dp(24), 0, 0);
         right.addView(status);
 
+        right.addView(heading("Обновления"));
+        updateStatus = hint("");
+        right.addView(updateStatus);
+        LinearLayout updateRow = new LinearLayout(this);
+        updateRow.setOrientation(LinearLayout.HORIZONTAL);
+        checkButton = button("Проверить", false);
+        checkButton.setGravity(Gravity.CENTER);
+        checkButton.setOnClickListener(v -> Updater.runAsync(this, Updater.Mode.CHECK));
+        installButton = button("Установить", true);
+        installButton.setGravity(Gravity.CENTER);
+        installButton.setOnClickListener(v -> Updater.runAsync(this, Updater.Mode.INSTALL));
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(64), 1f);
+        half.rightMargin = dp(8);
+        updateRow.addView(checkButton, half);
+        updateRow.addView(installButton, new LinearLayout.LayoutParams(0, dp(64), 1f));
+        right.addView(updateRow);
+        Switch autoUpdate = toggle("Ставить обновления автоматически", Prefs.autoUpdate(this));
+        autoUpdate.setOnCheckedChangeListener((v, on) -> Prefs.setAutoUpdate(this, on));
+        right.addView(autoUpdate);
+
         setContentView(root);
         refresh(null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Updater.setListener(this::refreshUpdates);
+        refreshUpdates();
+        if (Updater.phase() == Updater.Phase.IDLE
+                && System.currentTimeMillis() - Prefs.updateChecked(this) > RECHECK_MS) {
+            Updater.runAsync(this, Updater.Mode.CHECK);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        Updater.setListener(null);
+        super.onPause();
+    }
+
+    private void refreshUpdates() {
+        Updater.Phase phase = Updater.phase();
+        UpdateManifest available = null;
+        String raw = Prefs.updateAvailable(this);
+        if (!raw.isEmpty()) {
+            try {
+                available = UpdateManifest.parse(raw);
+            } catch (IllegalArgumentException e) {
+                available = null;
+            }
+        }
+        StringBuilder s = new StringBuilder("Версия приложения ").append(Updater.installedName(this)).append("\n");
+        if (phase == Updater.Phase.CHECKING) {
+            s.append("Проверяем…");
+        } else if (phase == Updater.Phase.DOWNLOADING) {
+            s.append("Скачиваем…");
+        } else if (phase == Updater.Phase.INSTALLING) {
+            s.append("Устанавливаем…");
+        } else if (available != null) {
+            s.append("Доступна версия ").append(available.versionName);
+            if (!available.notes.isEmpty()) {
+                s.append("\nЧто нового:\n").append(available.notes);
+            }
+        } else if (Prefs.updateChecked(this) > 0) {
+            s.append("Установлена последняя версия, проверено ").append(Instant.ofEpochMilli(Prefs.updateChecked(this))
+                    .atZone(ZoneId.systemDefault()).format(CHECKED));
+        } else {
+            s.append("Ещё не проверялось");
+        }
+        String err = Prefs.updateError(this);
+        if (phase == Updater.Phase.IDLE && !err.isEmpty()) {
+            s.append("\n").append(err);
+        }
+        updateStatus.setText(s);
+        checkButton.setEnabled(phase == Updater.Phase.IDLE);
+        installButton.setVisibility(available != null ? View.VISIBLE : View.GONE);
+        installButton.setEnabled(phase == Updater.Phase.IDLE);
     }
 
     @Override

@@ -13,6 +13,10 @@ final class Prefs {
     private static final String RESTORE = "restore";
     private static final String SHOWN = "shown";
     private static final String CALENDAR_PERIOD = "calendar_period";
+    private static final String AUTO_UPDATE = "auto_update";
+    private static final String UPDATE_CHECKED = "update_checked";
+    private static final String UPDATE_AVAILABLE = "update_available";
+    private static final String UPDATE_ERROR = "update_error";
 
     private Prefs() {
     }
@@ -85,5 +89,41 @@ final class Prefs {
 
     static void setCalendarPeriod(Context c, int v) {
         p(c).edit().putInt(CALENDAR_PERIOD, v).apply();
+    }
+
+    /** Install updates by themselves after the head unit starts. */
+    static boolean autoUpdate(Context c) {
+        return p(c).getBoolean(AUTO_UPDATE, true);
+    }
+
+    static void setAutoUpdate(Context c, boolean v) {
+        p(c).edit().putBoolean(AUTO_UPDATE, v).apply();
+    }
+
+    /** Wall time of the last answer from GitHub, 0 before the first one. */
+    static long updateChecked(Context c) {
+        return p(c).getLong(UPDATE_CHECKED, 0);
+    }
+
+    static void setUpdateChecked(Context c, long v) {
+        p(c).edit().putLong(UPDATE_CHECKED, v).apply();
+    }
+
+    /** latest.json of a newer version, "" without one. */
+    static String updateAvailable(Context c) {
+        return p(c).getString(UPDATE_AVAILABLE, "");
+    }
+
+    static void setUpdateAvailable(Context c, String v) {
+        p(c).edit().putString(UPDATE_AVAILABLE, v).apply();
+    }
+
+    /** What went wrong in the last update step, "" if nothing. */
+    static String updateError(Context c) {
+        return p(c).getString(UPDATE_ERROR, "");
+    }
+
+    static void setUpdateError(Context c, String v) {
+        p(c).edit().putString(UPDATE_ERROR, v).apply();
     }
 }

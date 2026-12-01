@@ -30,6 +30,17 @@
 su -c "CLASSPATH=$(pm path io.github.adyachenko.ipktheme | cut -d: -f2) app_process /system/bin io.github.adyachenko.ipktheme.VProp set 0x28700256 1"
 ```
 
+## Установка и обновления
+
+Нужны прошивка с root (Magisk; проверено на Lunaris). APK — в [релизах](https://github.com/adyachenko/ipk-theme/releases/latest).
+При первом нажатии Magisk спросит root для «Приборки».
+
+Обновления приложение берёт из релизов этого репозитория: через 2 минуты после включения магнитолы, при открытии
+экрана (если последняя проверка старше часа) и по кнопке «Проверить». `latest.json` последнего релиза называет
+версию, APK, его размер и sha256; скачанный APK сверяется с ними, с именем пакета и versionCode и ставится через
+`su` (`pm install -r`). Поверх установленной встаёт только APK, подписанный тем же ключом. «Ставить обновления
+автоматически» (по умолчанию включено) — ставить после включения магнитолы без нажатия «Установить».
+
 ## Сборка
 
 `./build.sh` (Android SDK build-tools 35, JDK 17, без Gradle) → `build/ipktheme.apk`. Ключ подписи —
@@ -37,3 +48,12 @@ su -c "CLASSPATH=$(pm path io.github.adyachenko.ipktheme | cut -d: -f2) app_proc
 («ipk-theme: ключ подписи»).
 
 Установка: `adb install -r build/ipktheme.apk`.
+
+Тесты логики без магнитолы (календарь, проверка `latest.json`): `./test.sh`.
+
+## Выпуск
+
+`tools/release.sh --notes "что нового"`: проверки (чистое дерево, HEAD = origin/main, тега и релиза ещё нет,
+versionCode выше опубликованного), `./test.sh`, `./build.sh`, затем тег `v<versionName>`, релиз на GitHub с APK и
+`latest.json` и сверка того, что GitHub отдаёт. `--dry-run` — всё, кроме тега и релиза. Формат `latest.json` —
+в шапке скрипта. Перед выпуском поднять `versionCode` и `versionName` в `AndroidManifest.xml`.

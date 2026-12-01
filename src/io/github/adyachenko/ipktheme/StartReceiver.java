@@ -6,8 +6,9 @@ import android.content.Intent;
 import android.util.Log;
 
 /**
- * Head unit start and the midnight alarm: writes the saved choice again. The head unit reboots on every
- * ignition, and the cluster need not keep what it was told last time.
+ * Head unit start, the midnight alarm and the update alarm. On start and at midnight the saved choice is written
+ * again: the head unit reboots on every ignition, and the cluster need not keep what it was told last time. A
+ * while after start {@link Updater} looks for a new version.
  */
 public final class StartReceiver extends BroadcastReceiver {
     private static final String TAG = "IpkTheme";
@@ -17,16 +18,23 @@ public final class StartReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         final Context app = context.getApplicationContext();
-        final boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction());
-        if (boot && !Prefs.restore(app) && !Prefs.auto(app)) {
-            return;
-        }
-        if (!boot && !Applier.ACTION_DAILY.equals(intent.getAction())) {
+        final String action = intent.getAction();
+        final boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(action);
+        if (boot) {
+            Updater.scheduleAfterBoot(app);
+            if (!Prefs.restore(app) && !Prefs.auto(app)) {
+                return;
+            }
+        } else if (!Applier.ACTION_DAILY.equals(action) && !Updater.ACTION_CHECK.equals(action)) {
             return;
         }
         final PendingResult result = goAsync();
         new Thread(() -> {
             try {
+                if (Updater.ACTION_CHECK.equals(action)) {
+                    Updater.run(app, Updater.Mode.AUTO);
+                    return;
+                }
                 if (boot) {
                     Thread.sleep(BOOT_DELAY_MS);
                 }
