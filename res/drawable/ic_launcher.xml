@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gauge with a star: the instrument cluster in a festive mood. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1E2A3A"
+        android:pathData="M54,4a50,50 0 1,0 0.01,0z" />
+    <path
+        android:strokeColor="#E8C66A"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M24,72A32,32 0 1,1 84,72" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M54,64L72,42" />
+    <path
+        android:fillColor="#E8C66A"
+        android:pathData="M54,74l4.1,8.3 9.2,1.3-6.6,6.5 1.6,9.1-8.3-4.3-8.3,4.3 1.6-9.1-6.6-6.5 9.2-1.3z" />
+</vector>
