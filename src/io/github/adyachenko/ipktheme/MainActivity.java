@@ -173,6 +173,10 @@ public final class MainActivity extends Activity {
             } catch (IllegalArgumentException e) {
                 available = null;
             }
+            // Saved before this version was installed over the one that found it: nothing to offer any more.
+            if (available != null && available.versionCode <= Updater.installedCode(this)) {
+                available = null;
+            }
         }
         StringBuilder s = new StringBuilder("Версия приложения ").append(Updater.installedName(this)).append("\n");
         if (phase == Updater.Phase.CHECKING) {
